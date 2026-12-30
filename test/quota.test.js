@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseAgyUsageJson, formatCountdown, formatExactTime } from '../lib/quota.js'
-import { buildMiniBar, buildStripData, buildQuotaPanelView, buildCommandsPanelView } from '../lib/view.js'
+import { buildMiniBar, buildStripData, buildQuotaPanelView, buildCommandsPanelView, CACHE_TTL_MS } from '../lib/view.js'
 import { AGY_COMMANDS, buildCommandActionHandlers } from '../lib/commands.js'
+import { classifyAgyError } from '../lib/netcheck.js'
 import { createQuotaController } from '../lib/index.js'
 
 const SAMPLE_JSON = JSON.stringify({
@@ -186,4 +187,70 @@ test('renders crisp untruncated v1 commands view and valid command action effect
   assert.equal(planRes.insert, '/plan ')
   assert.equal(planRes.copy, '/plan ')
   assert.ok([...planRes.toast].length <= 40)
+})
+
+test('displays 5-min prompt cache warmth within 24 UTF-16 units and expires cleanly', () => {
+  const now = Date.parse('2026-12-30T01:35:00Z')
+  const snap100 = parseAgyUsageJson(
+    SAMPLE_JSON.replace('0.7143497467041016', '1').replace('0.9789736866950989', '1'),
+    now
+  )
+
+  // Just completed turn (4m20s left -> ceil = 5m)
+  const warm5 = buildStripData({ snapshot: snap100, cacheWarmAt: now - 40_000 }, 'zh-CN', now)
+  assert.equal(warm5.text, '5h▰▰▰▰100% 周▰▰▰▰100% 热5m')
+  assert.ok(warm5.text.length <= 24)
+
+  // Final minute (< 60s left -> ⏳1m + amber warn tone)
+  const warm1 = buildStripData({ snapshot: snap100, cacheWarmAt: now - (CACHE_TTL_MS - 30_000) }, 'zh-CN', now)
+  assert.equal(warm1.text, '5h▰▰▰▰100% 周▰▰▰▰100% ⏳1m')
+  assert.ok(warm1.text.length <= 24)
+  assert.equal(warm1.tone, 'warn')
+
+  // English at 100%/100%
+  const warmEn = buildStripData({ snapshot: snap100, cacheWarmAt: now - 40_000 }, 'en-US', now)
+  assert.equal(warmEn.text, '5h▰▰▰▰100% W▰▰▰▰100% c5m')
+  assert.ok(warmEn.text.length <= 24)
+
+  // Expired (>= 5m) -> reverts to normal 5-segment strip
+  const cold = buildStripData({ snapshot: snap100, cacheWarmAt: now - CACHE_TTL_MS - 1 }, 'zh-CN', now)
+  assert.equal(cold.text, '5h▰▰▰▰▰100% 周▰▰▰▰▰100%')
+  assert.equal(cold.tone, 'good')
+})
+
+test('detects VPN offline, unsupported location errors, and guards beforeSend non-blockingly', async () => {
+  assert.equal(classifyAgyError('This feature is not available in your location.'), 'unsupported_region')
+  assert.equal(classifyAgyError('unknown model key MODEL_PLACEHOLDER_M427: model not found'), 'model_placeholder')
+
+  let netOnline = false
+  const controller = createQuotaController({
+    dshGo: { refresh: () => {}, storage: { get: async () => undefined, set: async () => {} } },
+    netProber: async () => ({
+      reachable: netOnline,
+      latencyMs: netOnline ? 180 : 50,
+      checkedAt: Date.now(),
+      error: netOnline ? null : 'ENETUNREACH',
+    }),
+    runner: async () => SAMPLE_JSON,
+  })
+
+  // Background probe detects VPN is OFF
+  await controller.probeNetwork({ force: true })
+  const stripOffline = buildStripData(controller.state, 'zh-CN')
+  assert.equal(stripOffline.tone, 'bad')
+  assert.ok(stripOffline.text.includes('VPN未连通'))
+  assert.ok(stripOffline.text.length <= 24)
+
+  // beforeSend warns immediately (< 1ms) with confirmPrompt <= 160 chars
+  const decisionOff = controller.evaluateBeforeSend({ text: 'hello', locale: 'zh-CN' })
+  assert.equal(decisionOff.allow, true)
+  assert.ok(typeof decisionOff.confirmPrompt === 'string' && decisionOff.confirmPrompt.length <= 160)
+
+  // Turn VPN ON -> probe succeeds -> beforeSend passes silently
+  netOnline = true
+  await controller.probeNetwork({ force: true })
+  const decisionOn = controller.evaluateBeforeSend({ text: 'hello', locale: 'zh-CN' })
+  assert.deepEqual(decisionOn, { allow: true })
+
+  controller.dispose()
 })

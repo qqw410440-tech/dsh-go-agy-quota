@@ -1,7 +1,7 @@
 {
   "name": "dsh-go-agy-quota",
-  "version": "0.3.1",
-  "description": "Native Antigravity (agy) quota mini-bar strip, clean v1 reset countdown panel, and concise slash command palette for DSH Go.",
+  "version": "0.4.0",
+  "description": "Native Antigravity (agy) quota mini-bar strip, 5-min prompt cache warmth indicator, VPN/region guard, and concise slash command palette for DSH Go.",
   "author": "qqw410440-tech",
   "license": "MIT",
   "repository": {
@@ -20,6 +20,7 @@
     "agy",
     "quota",
     "usage",
+    "cache",
     "commands"
   ],
   "type": "module",
@@ -52,7 +53,8 @@
     },
     "icon": "bolt",
     "capabilities": [
-      "hooks"
+      "hooks",
+      "before-send"
     ],
     "contributes": {
       "composer.tools": [

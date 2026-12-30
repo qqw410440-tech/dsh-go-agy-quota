@@ -6,10 +6,12 @@ Native **Google Antigravity (`agy`)** 5-hour & weekly quota mini-bar strip, rese
 
 ## Features
 
-- **Inline Mini Progress Bar above Composer (`composer.strip`)**:
+- **Inline Mini Progress Bar + 5-Min Prompt Cache Warmth (`composer.strip`)**:
   - Glanceable 5-segment gauge and percentage right above the chat input box, e.g. `⚡ 5h▰▰▰▰▱76% W▰▰▰▱▱66%`.
-  - Automatic health color tone (`>=50%` green, `20–49%` amber, `<20%` red warning).
-  - Configured with `backends: ["*"]` so it stays visible across both Antigravity and DSH sessions.
+  - **5-Min Cache Warmth Countdown**: Shows remaining implicit prompt cache TTL (`c5m … ⏳1m`) right after each completed turn and self-terminates its timer once cold (zero idle battery drain).
+- **VPN / Geo-Block Guard & Diagnostics (`before-send` + `Refresh & Check`)**:
+  - Quietly checks Google reachability on app foreground; warns on the strip and via an optional `before-send` confirmation dialog before a VPN-off send can freeze `agy acp` with `MODEL_PLACEHOLDER_M427`.
+  - Detects failed turns and unsupported proxy regions (`not available in your location`, e.g. HK nodes) with clear recovery guidance.
 - **Zero Extra Composer Clutter**:
   - No extra standalone capsule crowding the composer bar; access quick commands from the bottom pill inside the quota sheet, the built-in **Plugins** capsule, or **`+` → AGY Cmds**.
 - **Flat Pure-v1 Native Bottom Sheet (Zero Nested Boxes, Zero Ellipsis Truncation)**:
