@@ -14,8 +14,9 @@ Native **Google Antigravity (`agy`)** 5-hour & weekly quota status strip and res
   - Tap the strip to view `0.1%`-precision progress bars for **Gemini Models** and **Claude & GPT Models**.
   - Displays both exact local reset clock times and human-readable reset countdowns.
   - Includes **Refresh Now** and **Copy Summary** actions.
-- **Battery-Friendly Refresh (Zero Idle Polling)**:
-  - No background polling timers while idle; refreshes automatically after each turn (`turn.completed`), when opening the panel if stale, or manually on tap, backed by instant local snapshot caching.
+- **Battery-Friendly Refresh & Weak-Network Wakeup Yield (Zero Idle Polling)**:
+  - No background polling timers while idle; refreshes automatically after each turn (`turn.completed`), with a 60s passive staleness window and instant local snapshot caching.
+  - **2.8s Session-Wakeup Yield**: When mounting `composer.strip` or handling `session.opened` / `app.foreground`, renders cached quota synchronously and defers `agy usage` subprocess spawning by `2.8s` (debounced), preventing TLS/bandwidth contention against `agy acp`'s ~1.5s dynamic model catalog handshake during dormant ACP session resume on mobile 5G/proxy networks.
 - **Privacy & Security**:
   - Invokes local `agy usage --json` read-only on the host. Never reads, stores, or transmits credentials, tokens, or chat messages, and makes zero external network requests.
 

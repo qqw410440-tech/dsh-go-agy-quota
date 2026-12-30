@@ -119,3 +119,36 @@ test('controller deduplicates concurrent refreshes and respects passive stalenes
 
   controller.dispose()
 })
+
+test('yields during session wakeup window and coalesces burst wakeup triggers', async () => {
+  let calls = 0
+  const controller = createQuotaController({
+    dshGo: { refresh: () => {}, storage: { get: async () => undefined, set: async () => {} } },
+    wakeupYieldMs: 120,
+    passiveStaleMs: 60_000,
+    runner: async () => {
+      calls += 1
+      return SAMPLE_JSON
+    },
+  })
+
+  // Simulate simultaneous cold boot + session.opened + strip mount burst
+  controller.schedulePassiveRefresh('init')
+  controller.schedulePassiveRefresh('session')
+  controller.schedulePassiveRefresh('strip')
+
+  // Must yield completely during the initial handshake window (0 subprocesses spawned)
+  await new Promise((r) => setTimeout(r, 60))
+  assert.equal(calls, 0)
+
+  // After the quiet yield window passes, coalesces into exactly 1 subprocess call
+  await new Promise((r) => setTimeout(r, 110))
+  assert.equal(calls, 1)
+
+  // Subsequent strip re-mount within 60s passive cooldown spawns 0 subprocesses
+  controller.schedulePassiveRefresh('strip')
+  await new Promise((r) => setTimeout(r, 160))
+  assert.equal(calls, 1)
+
+  controller.dispose()
+})

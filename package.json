@@ -1,6 +1,6 @@
 {
   "name": "dsh-go-agy-quota",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Native Antigravity (agy) 5h & weekly quota status strip with mini progress bars and reset countdown panel for DSH Go.",
   "author": "qqw410440-tech",
   "license": "MIT",
