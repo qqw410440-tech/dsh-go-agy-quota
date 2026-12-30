@@ -1,0 +1,97 @@
+{
+  "name": "dsh-go-agy-quota",
+  "version": "0.2.0",
+  "description": "Native Antigravity (agy) 5h & weekly quota status strip with mini progress bars and reset countdown panel for DSH Go.",
+  "author": "qqw410440-tech",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qqw410440-tech/dsh-go-agy-quota.git"
+  },
+  "homepage": "https://github.com/qqw410440-tech/dsh-go-agy-quota#readme",
+  "bugs": {
+    "url": "https://github.com/qqw410440-tech/dsh-go-agy-quota/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "dsh-go",
+    "antigravity",
+    "agy",
+    "quota",
+    "usage"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "title": {
+      "zh": "反重力额度",
+      "en": "AGY Quota"
+    },
+    "icon": "bolt",
+    "capabilities": [
+      "hooks"
+    ],
+    "contributes": {
+      "composer.strip": [
+        {
+          "id": "agy-strip",
+          "icon": "bolt",
+          "text": {
+            "zh": "AGY 额度读取中…",
+            "en": "AGY Quota…"
+          },
+          "panel": "agy-quota",
+          "backends": [
+            "*"
+          ]
+        }
+      ],
+      "panels": [
+        {
+          "id": "agy-quota",
+          "title": {
+            "zh": "反重力额度",
+            "en": "AGY Quota"
+          },
+          "icon": "bolt",
+          "placement": [
+            "session.tab",
+            "chat.panel",
+            "features",
+            "plugin"
+          ],
+          "presentation": "sheet",
+          "backends": [
+            "*"
+          ]
+        }
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=20",
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0"
+  }
+}

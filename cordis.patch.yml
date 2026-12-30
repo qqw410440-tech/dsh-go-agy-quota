@@ -1,0 +1,4 @@
+# Mounts dsh-go-agy-quota into the target DSH profile without requiring a restart.
+- insert:
+    - id: dsh-go-agy-quota
+      name: dsh-go-agy-quota
