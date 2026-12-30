@@ -1,7 +1,7 @@
 {
   "name": "dsh-go-agy-quota",
-  "version": "0.3.0",
-  "description": "Native Antigravity (agy) quota mini-bar strip, reset countdown sheet, and beginner-friendly slash command palette for DSH Go.",
+  "version": "0.3.1",
+  "description": "Native Antigravity (agy) quota mini-bar strip, clean v1 reset countdown panel, and concise slash command palette for DSH Go.",
   "author": "qqw410440-tech",
   "license": "MIT",
   "repository": {
@@ -47,41 +47,14 @@
   "dshGo": {
     "v": 1,
     "title": {
-      "zh": "反重力额度与指令",
-      "en": "AGY Quota & Cmds"
+      "zh": "反重力助手",
+      "en": "AGY Helper"
     },
     "icon": "bolt",
     "capabilities": [
       "hooks"
     ],
     "contributes": {
-      "composer.actions": [
-        {
-          "id": "quick-compact",
-          "label": {
-            "zh": "压缩记忆",
-            "en": "Compact"
-          },
-          "icon": "collapse",
-          "backends": [
-            "*"
-          ],
-          "effect": [
-            {
-              "type": "insert",
-              "text": "/compact"
-            },
-            {
-              "type": "copy",
-              "text": "/compact"
-            },
-            {
-              "type": "toast",
-              "text": "已填入 /compact，点发送即可压缩上下文"
-            }
-          ]
-        }
-      ],
       "composer.tools": [
         {
           "id": "open-commands",
@@ -114,8 +87,8 @@
         {
           "id": "agy-quota",
           "title": {
-            "zh": "反重力助手",
-            "en": "AGY Helper"
+            "zh": "反重力额度",
+            "en": "AGY Quota"
           },
           "icon": "bolt",
           "placement": [

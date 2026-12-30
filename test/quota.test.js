@@ -64,7 +64,6 @@ test('parses agy usage --json and builds <=24 char mini-bar strip', () => {
   assert.ok(stripZh.text.length <= 24)
   assert.equal(stripZh.tone, 'good')
 
-  // Even 100% / 100% stays within 24 UTF-16 code units (22 chars)
   const snap100 = parseAgyUsageJson(
     SAMPLE_JSON.replace('0.7143497467041016', '1').replace('0.9789736866950989', '1'),
     now
@@ -78,20 +77,26 @@ test('parses agy usage --json and builds <=24 char mini-bar strip', () => {
   assert.ok(strip100En.text.length <= 24)
 })
 
-test('formats countdowns, exact timestamps, and lossless detail panel view', () => {
+test('formats countdowns, exact timestamps, and never duplicates bars after JSON cache clone', () => {
   const now = Date.parse('2026-12-30T01:35:00Z')
-  const snap = parseAgyUsageJson(SAMPLE_JSON, now, 'manual')
+  const rawSnap = parseAgyUsageJson(SAMPLE_JSON, now, 'manual')
+  // Simulate storage cache JSON round-trip where bucket5h !== buckets[1] by reference
+  const cachedSnap = JSON.parse(JSON.stringify(rawSnap))
 
-  const cd5h = formatCountdown(snap.primary.resetMs5h, now, 'zh-CN', snap.primary.percent5h)
+  const cd5h = formatCountdown(cachedSnap.primary.resetMs5h, now, 'zh-CN', cachedSnap.primary.percent5h)
   assert.equal(cd5h, '4小时52分后重置')
 
-  const exact5h = formatExactTime(snap.primary.resetMs5h, now, 'zh-CN', 'Asia/Shanghai')
+  const exact5h = formatExactTime(cachedSnap.primary.resetMs5h, now, 'zh-CN', 'Asia/Shanghai')
   assert.equal(exact5h, '今天 14:27:15')
 
-  const view = buildQuotaPanelView({ snapshot: snap, error: null }, { locale: 'zh-CN' }, now)
+  const view = buildQuotaPanelView({ snapshot: cachedSnap, error: null, activePage: 'quota' }, { locale: 'zh-CN' }, now)
+  // Pure v1 (no v: 2 extra anti-spoofing border box)
+  assert.equal(view.v, undefined)
   assert.equal(view.type, 'stack')
-  assert.ok(Array.isArray(view.children))
-  assert.ok(Buffer.byteLength(JSON.stringify(view), 'utf8') < 16 * 1024)
+
+  // Must have exact 4 progress bars (2 for Gemini + 2 for Claude/GPT), never 8
+  const progressNodes = view.children.filter((n) => n.type === 'progress')
+  assert.equal(progressNodes.length, 4)
 })
 
 test('controller deduplicates concurrent refreshes and respects passive staleness', async () => {
@@ -110,11 +115,9 @@ test('controller deduplicates concurrent refreshes and respects passive stalenes
   ])
   assert.equal(calls, 1)
 
-  // Passive refresh right after should skip (power saving)
   await controller.refresh({ force: false, source: 'panel' })
   assert.equal(calls, 1)
 
-  // Manual force refresh always runs
   await controller.refresh({ force: true, source: 'manual' })
   assert.equal(calls, 2)
 
@@ -133,20 +136,16 @@ test('yields during session wakeup window and coalesces burst wakeup triggers', 
     },
   })
 
-  // Simulate simultaneous cold boot + session.opened + strip mount burst
   controller.schedulePassiveRefresh('init')
   controller.schedulePassiveRefresh('session')
   controller.schedulePassiveRefresh('strip')
 
-  // Must yield completely during the initial handshake window (0 subprocesses spawned)
   await new Promise((r) => setTimeout(r, 60))
   assert.equal(calls, 0)
 
-  // After the quiet yield window passes, coalesces into exactly 1 subprocess call
   await new Promise((r) => setTimeout(r, 110))
   assert.equal(calls, 1)
 
-  // Subsequent strip re-mount within 60s passive cooldown spawns 0 subprocesses
   controller.schedulePassiveRefresh('strip')
   await new Promise((r) => setTimeout(r, 160))
   assert.equal(calls, 1)
@@ -154,37 +153,29 @@ test('yields during session wakeup window and coalesces burst wakeup triggers', 
   controller.dispose()
 })
 
-test('renders dual-tab v2 view, v1 fallback view, and valid command action effects', () => {
+test('renders crisp untruncated v1 commands view and valid command action effects', () => {
   const now = Date.parse('2026-12-30T01:35:00Z')
   const snap = parseAgyUsageJson(SAMPLE_JSON, now, 'manual')
 
-  // v2 tabs view when App supports tabs
-  const tabbedView = buildQuotaPanelView(
-    { snapshot: snap, error: null },
-    { locale: 'zh-CN', components: ['stack', 'row', 'text', 'metric', 'progress', 'keyValue', 'actions', 'list', 'tabs'] },
+  // Every Chinese description stays <= 15 chars so mobile single-line subtitle never ellipses
+  for (const cmd of AGY_COMMANDS) {
+    assert.ok([...cmd.zh.desc].length <= 15, `${cmd.id} zh desc too long: ${cmd.zh.desc}`)
+  }
+
+  const switchedView = buildQuotaPanelView(
+    { snapshot: snap, error: null, activePage: 'commands' },
+    { locale: 'zh-CN' },
     now
   )
-  assert.equal(tabbedView.v, 2)
-  assert.equal(tabbedView.children[0].type, 'tabs')
-  assert.equal(tabbedView.children[0].items.length, 2)
-  assert.equal(tabbedView.children[0].items[0].label, '额度详情')
-  assert.equal(tabbedView.children[0].items[1].label, '快捷指令')
+  assert.equal(switchedView.v, undefined)
+  const listNode = switchedView.children.find((n) => n.type === 'list')
+  assert.equal(listNode.items.length, AGY_COMMANDS.length)
+  assert.equal(listNode.items[0].trailing, undefined)
 
-  // Graceful v1 fallback when older App lacks tabs
-  const fallbackView = buildQuotaPanelView(
-    { snapshot: snap, error: null },
-    { locale: 'zh-CN', components: ['stack', 'row', 'text', 'metric', 'progress', 'keyValue', 'actions', 'list'] },
-    now
-  )
-  assert.equal(fallbackView.v, undefined)
-  assert.ok(fallbackView.children.some((n) => n.type === 'list'))
-
-  // Dedicated commands sheet
   const cmdPanel = buildCommandsPanelView({ locale: 'zh-CN' })
+  assert.equal(cmdPanel.v, undefined)
   assert.equal(cmdPanel.type, 'stack')
-  assert.equal(cmdPanel.children[1].items.length, AGY_COMMANDS.length)
 
-  // Command action handlers
   const handlers = buildCommandActionHandlers()
   const compactRes = handlers['cmd:compact']({}, { locale: 'zh-CN' })
   assert.equal(compactRes.insert, '/compact')
