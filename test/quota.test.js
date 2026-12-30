@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseAgyUsageJson, formatCountdown, formatExactTime } from '../lib/quota.js'
-import { buildMiniBar, buildStripData, buildQuotaPanelView } from '../lib/view.js'
+import { buildMiniBar, buildStripData, buildQuotaPanelView, buildCommandsPanelView } from '../lib/view.js'
+import { AGY_COMMANDS, buildCommandActionHandlers } from '../lib/commands.js'
 import { createQuotaController } from '../lib/index.js'
 
 const SAMPLE_JSON = JSON.stringify({
@@ -151,4 +152,47 @@ test('yields during session wakeup window and coalesces burst wakeup triggers', 
   assert.equal(calls, 1)
 
   controller.dispose()
+})
+
+test('renders dual-tab v2 view, v1 fallback view, and valid command action effects', () => {
+  const now = Date.parse('2026-12-30T01:35:00Z')
+  const snap = parseAgyUsageJson(SAMPLE_JSON, now, 'manual')
+
+  // v2 tabs view when App supports tabs
+  const tabbedView = buildQuotaPanelView(
+    { snapshot: snap, error: null },
+    { locale: 'zh-CN', components: ['stack', 'row', 'text', 'metric', 'progress', 'keyValue', 'actions', 'list', 'tabs'] },
+    now
+  )
+  assert.equal(tabbedView.v, 2)
+  assert.equal(tabbedView.children[0].type, 'tabs')
+  assert.equal(tabbedView.children[0].items.length, 2)
+  assert.equal(tabbedView.children[0].items[0].label, '额度详情')
+  assert.equal(tabbedView.children[0].items[1].label, '快捷指令')
+
+  // Graceful v1 fallback when older App lacks tabs
+  const fallbackView = buildQuotaPanelView(
+    { snapshot: snap, error: null },
+    { locale: 'zh-CN', components: ['stack', 'row', 'text', 'metric', 'progress', 'keyValue', 'actions', 'list'] },
+    now
+  )
+  assert.equal(fallbackView.v, undefined)
+  assert.ok(fallbackView.children.some((n) => n.type === 'list'))
+
+  // Dedicated commands sheet
+  const cmdPanel = buildCommandsPanelView({ locale: 'zh-CN' })
+  assert.equal(cmdPanel.type, 'stack')
+  assert.equal(cmdPanel.children[1].items.length, AGY_COMMANDS.length)
+
+  // Command action handlers
+  const handlers = buildCommandActionHandlers()
+  const compactRes = handlers['cmd:compact']({}, { locale: 'zh-CN' })
+  assert.equal(compactRes.insert, '/compact')
+  assert.equal(compactRes.copy, '/compact')
+  assert.ok([...compactRes.toast].length <= 40)
+
+  const planRes = handlers['cmd:plan']({}, { locale: 'zh-CN' })
+  assert.equal(planRes.insert, '/plan ')
+  assert.equal(planRes.copy, '/plan ')
+  assert.ok([...planRes.toast].length <= 40)
 })

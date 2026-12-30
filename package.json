@@ -1,7 +1,7 @@
 {
   "name": "dsh-go-agy-quota",
-  "version": "0.2.1",
-  "description": "Native Antigravity (agy) 5h & weekly quota status strip with mini progress bars and reset countdown panel for DSH Go.",
+  "version": "0.3.0",
+  "description": "Native Antigravity (agy) quota mini-bar strip, reset countdown sheet, and beginner-friendly slash command palette for DSH Go.",
   "author": "qqw410440-tech",
   "license": "MIT",
   "repository": {
@@ -19,7 +19,8 @@
     "antigravity",
     "agy",
     "quota",
-    "usage"
+    "usage",
+    "commands"
   ],
   "type": "module",
   "main": "lib/index.js",
@@ -46,14 +47,55 @@
   "dshGo": {
     "v": 1,
     "title": {
-      "zh": "反重力额度",
-      "en": "AGY Quota"
+      "zh": "反重力额度与指令",
+      "en": "AGY Quota & Cmds"
     },
     "icon": "bolt",
     "capabilities": [
       "hooks"
     ],
     "contributes": {
+      "composer.actions": [
+        {
+          "id": "quick-compact",
+          "label": {
+            "zh": "压缩记忆",
+            "en": "Compact"
+          },
+          "icon": "collapse",
+          "backends": [
+            "*"
+          ],
+          "effect": [
+            {
+              "type": "insert",
+              "text": "/compact"
+            },
+            {
+              "type": "copy",
+              "text": "/compact"
+            },
+            {
+              "type": "toast",
+              "text": "已填入 /compact，点发送即可压缩上下文"
+            }
+          ]
+        }
+      ],
+      "composer.tools": [
+        {
+          "id": "open-commands",
+          "label": {
+            "zh": "AGY指令",
+            "en": "AGY Cmds"
+          },
+          "icon": "command",
+          "panel": "agy-commands",
+          "backends": [
+            "*"
+          ]
+        }
+      ],
       "composer.strip": [
         {
           "id": "agy-strip",
@@ -72,8 +114,8 @@
         {
           "id": "agy-quota",
           "title": {
-            "zh": "反重力额度",
-            "en": "AGY Quota"
+            "zh": "反重力助手",
+            "en": "AGY Helper"
           },
           "icon": "bolt",
           "placement": [
@@ -81,6 +123,22 @@
             "chat.panel",
             "features",
             "plugin"
+          ],
+          "presentation": "sheet",
+          "backends": [
+            "*"
+          ]
+        },
+        {
+          "id": "agy-commands",
+          "title": {
+            "zh": "AGY 快捷指令",
+            "en": "AGY Commands"
+          },
+          "icon": "command",
+          "placement": [
+            "chat.panel",
+            "features"
           ],
           "presentation": "sheet",
           "backends": [
