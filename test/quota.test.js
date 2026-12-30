@@ -1,7 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseAgyUsageJson, formatCountdown, formatExactTime } from '../lib/quota.js'
+import {
+  computeWeeklyProjection,
+  createEmptyCalibration,
+  formatCountdown,
+  formatExactTime,
+  parseAgyUsageJson,
+  updateRatioCalibration,
+} from '../lib/quota.js'
 import { buildMiniBar, buildStripData, buildQuotaPanelView, buildCommandsPanelView, CACHE_TTL_MS } from '../lib/view.js'
+import { renderGroupDualBarDataUri } from '../lib/bars.js'
 import { AGY_COMMANDS, buildCommandActionHandlers } from '../lib/commands.js'
 import { classifyAgyError } from '../lib/netcheck.js'
 import { createQuotaController } from '../lib/index.js'
@@ -95,9 +103,87 @@ test('formats countdowns, exact timestamps, and never duplicates bars after JSON
   assert.equal(view.v, undefined)
   assert.equal(view.type, 'stack')
 
-  // Must have exact 4 progress bars (2 for Gemini + 2 for Claude/GPT), never 8
-  const progressNodes = view.children.filter((n) => n.type === 'progress')
+  // Default v1 renders 2 dual-segment Retina 4:1 meter images (Gemini + Claude/GPT) and 0 extra progress rows
+  const imageNodes = view.children.filter((n) => n.type === 'image')
+  assert.equal(imageNodes.length, 2)
+  assert.equal(imageNodes[0].aspect, 4)
+  assert.ok(imageNodes[0].src.startsWith('data:image/png;base64,'))
+  // Same-day HH:MM:SS trimmed to HH:MM, cross-day MM-DD HH:MM preserved intact!
+  assert.ok(imageNodes[0].caption.includes('今天 14:27 · 周 01-02 13:03'), imageNodes[0].caption)
+  assert.ok(Buffer.byteLength(JSON.stringify(view), 'utf8') < 30_000)
+
+  // Fallback when host caps lack 'image' renders exact 4 progress bars, never 8
+  const fallbackView = buildQuotaPanelView(
+    { snapshot: cachedSnap, error: null, activePage: 'quota' },
+    { locale: 'zh-CN', components: ['stack', 'row', 'text', 'metric', 'progress', 'actions', 'callout'] },
+    now
+  )
+  const progressNodes = fallbackView.children.filter((n) => n.type === 'progress')
   assert.equal(progressNodes.length, 4)
+})
+
+test('calibrates 5h-to-weekly ratio across turns, survives 5h reset, and projects weekly burn segment', async () => {
+  const t0 = Date.parse('2026-12-30T07:00:00Z')
+  const makeSnap = (f5, fW, reset5h = '2026-12-30T11:27:15Z') =>
+    parseAgyUsageJson(
+      JSON.stringify({
+        status: 'SUCCESS',
+        command: {
+          name: 'usage',
+          data: {
+            groups: [
+              {
+                name: 'Gemini Models',
+                buckets: [
+                  { id: 'gemini-weekly', name: 'Weekly', window: 'weekly', remaining_fraction: fW, reset_time: '2027-01-02T05:03:33Z' },
+                  { id: 'gemini-5h', name: '5h', window: '5h', remaining_fraction: f5, reset_time: reset5h },
+                ],
+              },
+            ],
+          },
+        },
+      }),
+      t0
+    )
+
+  // Step 1: initial anchor at 5h=56.2%, Weekly=35.8%
+  let cal = createEmptyCalibration()
+  cal = updateRatioCalibration(cal, makeSnap(0.562, 0.358), t0).calibration
+  assert.equal(cal.ratios.gemini, undefined)
+
+  // Step 2: after work, 5h=10.0% (d5=0.462), Weekly=22.864% (dW=0.12936 -> exact ratio 0.28)
+  cal = updateRatioCalibration(cal, makeSnap(0.10, 0.22864), t0 + 3600_000).calibration
+  assert.equal(cal.ratios.gemini.calibrated, true)
+  assert.ok(Math.abs(cal.ratios.gemini.ratio - 0.28) < 0.002)
+
+  // Step 3: 5h refreshes back to 98.9%, Weekly stays at 22.8% -> learned ratio survives reset!
+  const refreshedSnap = makeSnap(0.989, 0.228, '2026-12-30T20:01:45Z')
+  cal = updateRatioCalibration(cal, refreshedSnap, t0 + 6 * 3600_000).calibration
+  assert.equal(cal.ratios.gemini.calibrated, true)
+  assert.ok(Math.abs(cal.ratios.gemini.ratio - 0.28) < 0.002)
+
+  // Step 4: verify overdraft projection (98.9% * 0.28 = 27.7% > 22.8% -> weekly hits 0% first!)
+  const gOver = refreshedSnap.groups[0]
+  const projOver = computeWeeklyProjection(gOver.bucket5h, gOver.bucketWeekly, cal.ratios.gemini)
+  assert.equal(projOver.willExhaustWeekly, true)
+  assert.equal(projOver.projectedBurnPct, 27.7)
+  assert.equal(projOver.projectedAfterPct, 0)
+
+  // Step 5: verify healthy projection (5h=78.4%, Weekly=64.2% -> burn=22.0%, after=42.2%)
+  const healthySnap = makeSnap(0.784, 0.642)
+  const gOk = healthySnap.groups[0]
+  const projOk = computeWeeklyProjection(gOk.bucket5h, gOk.bucketWeekly, cal.ratios.gemini)
+  assert.equal(projOk.willExhaustWeekly, false)
+  assert.equal(projOk.projectedBurnPct, 22)
+  assert.equal(projOk.projectedAfterPct, 42.2)
+
+  // Step 6: verify PNG header (560x140) and LRU cache identity
+  const uri1 = renderGroupDualBarDataUri(projOk)
+  const uri2 = renderGroupDualBarDataUri(projOk)
+  assert.equal(uri1, uri2)
+  const pngBytes = Buffer.from(uri1.slice('data:image/png;base64,'.length), 'base64')
+  assert.equal(pngBytes.readUInt32BE(16), 560)
+  assert.equal(pngBytes.readUInt32BE(20), 140)
 })
 
 test('controller deduplicates concurrent refreshes and respects passive staleness', async () => {

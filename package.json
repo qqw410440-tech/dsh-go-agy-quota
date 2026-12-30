@@ -1,7 +1,7 @@
 {
   "name": "dsh-go-agy-quota",
-  "version": "0.4.0",
-  "description": "Native Antigravity (agy) quota mini-bar strip, 5-min prompt cache warmth indicator, VPN/region guard, and concise slash command palette for DSH Go.",
+  "version": "0.5.0",
+  "description": "Native Antigravity (agy) quota mini-bar strip, 5h-on-weekly segmented projection meter, 5-min cache warmth indicator, VPN guard, and slash commands for DSH Go.",
   "author": "qqw410440-tech",
   "license": "MIT",
   "repository": {

@@ -14,8 +14,8 @@ Native **Google Antigravity (`agy`)** 5-hour & weekly quota mini-bar strip, rese
   - Detects failed turns and unsupported proxy regions (`not available in your location`, e.g. HK nodes) with clear recovery guidance.
 - **Zero Extra Composer Clutter**:
   - No extra standalone capsule crowding the composer bar; access quick commands from the bottom pill inside the quota sheet, the built-in **Plugins** capsule, or **`+` → AGY Cmds**.
-- **Flat Pure-v1 Native Bottom Sheet (Zero Nested Boxes, Zero Ellipsis Truncation)**:
-  - **Quota View**: Bold 5h & weekly countdown metrics paired with crisp per-group progress bars and exact local reset times.
+- **Flat Pure-v1 Sheet + 5h-on-Weekly Dual-Segment Projection Bar**:
+  - **Quota View**: Bold 5h & weekly countdown metrics paired with a zero-dependency Retina **dual-segment capsule bar** per model group — marking right on the **Weekly bar** (with diagonal stripes and `now% → after%`) how much Weekly quota finishing the remaining 5h window will consume, warning in rose-red stripes when Weekly will hit `0%` before 5h finishes, and auto-calibrating your account's exact 5h-to-weekly ratio locally across turns.
   - **Commands View**: 9 essential Antigravity slash commands (`/compact`, `/plan`, `/boost`, `/goal`, `/grill-me`, `/learn`, `/teamwork`, `/browser`, `/schedule`) with concise single-line descriptions guaranteed not to clip on narrow phone screens; tapping inserts into the composer and copies to clipboard.
 - **Battery-Friendly Refresh & Weak-Network Wakeup Yield (Zero Idle Polling)**:
   - No background polling timers while idle; refreshes automatically after each turn (`turn.completed`), with a 60s passive staleness window and instant local snapshot caching.
