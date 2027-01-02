@@ -1,59 +1,50 @@
-# dsh-go-agy-quota
+# dsh-go-agy-quota（反重力助手）
 
 [English](README.en.md)
 
-专为 **DSH Go** 原生界面设计的 **Google Antigravity (`agy`) 额度状态条、快捷指令与按需技能开关插件**。无需每次手动查额度、背英文斜杠命令或翻配置文件，在聊天输入框正上方常驻展示 **5 小时滚动额度** 与 **7 天周额度** 迷你进度条，点按即可在 **「额度详情 | 指令与技能」** 弹层中查看倒计时、一键填入指令，或按需开关 **马尾辫（`Ponytail`）** 等本地技能。
+在手机 **DSH Go** 里用 Google Antigravity (`agy`) 时，查剩余额度、记斜杠命令、开关本地 Skill 都不太顺手，就做了这个挂在输入框上方的小工具条。
 
-## 功能亮点
+<p align="center">
+  <img src="docs/strip.jpg" width="540" alt="输入框上方额度状态条" />
+</p>
+<p align="center">
+  <img src="docs/quota-sheet.jpg" width="48%" alt="额度详情弹层" />
+  &nbsp;
+  <img src="docs/skills-sheet.jpg" width="48%" alt="指令与技能弹层" />
+</p>
 
-- **输入框上方迷你进度条 + 5 分钟缓存余温提示（`composer.strip`）**：
-  - 平时直观显示 5 格电量进度条与百分比，例如：`⚡ 5h▰▰▰▰▱76% 周▰▰▰▱▱66%`；
-  - **5 分钟 Prompt Cache 余温倒计时**：每轮回复完成后自动显示缓存保鲜余温（`热5m → 热4m → … → ⏳1m`），方便把握 1 折缓存输入窗口追问或在离开前趁热 `/compact`；**满 5 分钟缓存冷却后计时器自动销毁休眠（空闲 0 耗电）**。
-- **忘开 VPN / 地区不支持防卡死护栏（`before-send` + 测网诊断）**：
-  - 切回前台时静默探测 Google 连通性；若忘开 VPN，状态条立刻红色提醒，且可在发送前弹窗二次确认（需在插件详情页打开「发送前检查」开关），从源头防止断网唤醒导致 `agy acp` 卡死报 `MODEL_PLACEHOLDER_M427`；
-  - 会话报错（`failed`）时状态条自动高亮预警，面板内置 **「刷新与测网」** 一键检测 Google 延迟并识别香港（HK）等不支持节点（`not available in your location`）。
-- **不占空间的「指令与技能」入口 + 内置马尾辫（`Ponytail`）按需开关**：
-  - 不在输入框上方额外占用独立胶囊位，保持聊天区清爽；点按弹层底部 **「指令与技能」** 按钮，或从 **「插件」胶囊** / 输入框 **`+` 号菜单 → 指令与技能** 即可随时打开；
-  - **可视化按需技能开关**：自动识别并管理 `~/.gemini/config/plugins/*`、`~/.gemini/config/skills/*` 与项目 `.agents/skills/*` 技能，点按即可硬开关（对插件同步官方 `config.json` `enabled` 状态，对独立技能切换 `SKILL.md`）；
-  - **开箱内置按需版 `Ponytail`（马尾辫 v5.4，MIT）**：剔除上游全局 `AGENTS.md` 与外部统计钩子，仅在点选 `/ponytail` 或主动提及「马尾辫 / 极简老手模式」时按需唤醒（支持 `lite` / `full` / `ultra` 档位），砍掉过度设计废代码、节省宝贵额度。
-- **纯净扁平 v1 原生弹层 + 周额度「5h 预计消耗」双色分段条**：
-  - **额度详情视图**：顶部大字展示 **5h 与周额度** 剩余百分比及重置倒计时；下方为每个模型组绘制零依赖高清 **双色分段胶囊进度条**——不额外增加行数，直接在 **7 天周额度条** 上用斜纹段标出 **「若把当前剩余 5h 全部跑完，预计会吃掉多少周额度（`当前% → 跑满后%`）」**，当周额度不足以撑完当前这管 5h 时自动变为红斜纹预警，并根据真实对话余量在本地自动校准换算比例；
-  - **指令与技能视图**：上方一键启停本地技能，下方精选 10 条高频 Antigravity 指令（含 `/compact`、`/ponytail`、`/plan`、`/boost`、`/goal`、`/grill-me`、`/learn`、`/teamwork`、`/browser`、`/schedule`），每条配 15 字内极简白话说明（窄屏单行完整展示不截断），点按即填入输入框并同步复制到剪贴板。
-- **省电按需刷新 & 弱网唤醒避让（零后台轮询）**：
-  - 空闲时**不运行任何后台定时轮询进程**；
-  - 基于 `turn.completed` 事件在每轮对话结束后自动刷新，辅以 60 秒被动缓存冷却与本地快照秒开；
-  - **ACP 会话唤醒弱网避让（`2.8s` 防抖让位）**：切换或唤醒休眠会话挂载状态条（`strip` / `session.opened`）时，先同步渲染本地缓存，并将 `agy usage` 子进程延迟 `2.8s` 防抖执行，避免在 5G/代理弱网下与主会话 `agy acp` 的 `session/resume` 云端动态模型目录握手（~1.5s 超时窗口）发生并发竞争。
-- **隐私与数据说明**：
-  - 仅在主机本地只读调用官方 `agy usage --json` 解析额度数字与重置时间，**不读取、不存储、不外传任何账号密码、OAuth 凭证或对话内容**，无任何外部网络请求。
+## 功能
 
-## 安装方式
+- **输入框状态条**：常驻显示 5 小时与 7 天周额度迷你进度条；每轮对话结束后附带 5 分钟 Prompt Cache 余温倒计时（`热5m … ⏳1m`，满 5 分钟自动停表，空闲不轮询）。
+- **周额度消耗预估**：点开面板查看重置时间，周额度条上会用斜纹标出“把当前剩余 5h 跑完预计占多少周额度（`当前% → 跑满后%`）”；若周额度不够撑完本轮 5h 则改用红斜纹提示，换算比例按实际对话余量在本地自动校准。
+- **断网与节点检查**：切回前台时测一下 Google 连通性；忘开代理或误连不支持地区（如香港节点报 `location` 错误）时提前提醒，减少断网唤醒触发 `MODEL_PLACEHOLDER_M427` 会话卡死。
+- **快捷指令与 Skill 开关**：
+  - 点按填入 `/compact`、`/plan`、`/boost` 等 10 条常用指令（同步复制到剪贴板）；
+  - 直接启停本地插件与独立 Skill（`~/.gemini/config/plugins/*`、`skills/*`、项目 `.agents/skills/*`），内置了按需触发版 [Ponytail](https://github.com/DietrichGebert/ponytail)（马尾辫 v5.4，MIT）。
+- **弱网唤醒让位**：切换或唤醒会话时先渲染本地缓存，延迟 `2.8s` 再调 `agy usage --json`，避开主会话 `agy acp` 启动时的模型目录握手。
+- **本地只读**：仅在本机调用 `agy usage --json` 读取额度比例与重置时间，不读写账号凭证与对话内容。
 
-### 方式一：DSH Go 插件市场
-在 DSH Go 的 **设置 → 插件 → 插件市场** 中搜索 `dsh-go-agy-quota` 一键安装。
+## 安装
 
-### 方式二：命令行安装（本机或远程主机终端）
+**1. 手机端本地导入**  
+到 [Releases](https://github.com/qqw410440-tech/dsh-go-agy-quota/releases) 下载最新 `.tgz` 包，在 DSH Go **设置 → 插件 → 已安装 → 从本地导入** 选择该文件即可。
+
+**2. 命令行安装**
 ```bash
-# 从 npm 安装（发布后可用）
-dsh plugin --profile web add dsh-go-agy-quota
-
-# 或直接从 GitHub 仓库安装
+# 从 GitHub 仓库安装
 dsh plugin --profile web add github:qqw410440-tech/dsh-go-agy-quota
-```
 
-### 方式三：手机端「从本地导入」
-从本仓库 Releases 下载 `.tgz` 安装包，在 DSH Go **设置 → 插件 → 已安装 → 从本地导入** 中选择该 `.tgz` 文件安装。
-
-## 前置条件 & 兼容性
-
-- 主机已安装并登录官方 Antigravity CLI（终端可执行 `agy usage --json`）。
-- 兼容 DSH `>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0`，Node.js `>=20`。
-
-## 卸载
-
-```bash
+# 卸载
 dsh plugin --profile web remove dsh-go-agy-quota
 ```
 
-## 开源协议
+*(上架 DSH Go 插件市场后，也可直接在市场内搜索 `dsh-go-agy-quota` 安装。)*
 
-[MIT](LICENSE)
+## 环境要求
+
+- 主机已安装并登录官方 Antigravity CLI（终端可执行 `agy usage --json`）
+- DSH `>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0`，Node.js `>=20`
+
+---
+
+> 说明：本项目在安卓端通过 DSH Go + Antigravity 协作完成，文档由作者梳理并经 AI 润色。开源协议：[MIT](LICENSE)。

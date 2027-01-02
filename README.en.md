@@ -1,42 +1,48 @@
-# dsh-go-agy-quota
+# dsh-go-agy-quota (AGY Helper)
 
 [中文说明](README.md)
 
-Native **Google Antigravity (`agy`)** 5-hour & weekly quota mini-bar strip, 5h-on-weekly projection meter, slash command palette, and on-demand skill switcher (with built-in **Ponytail**) for **DSH Go**.
+Checking remaining quota, remembering slash commands, and toggling local skills for Google Antigravity (`agy`) on mobile **DSH Go** felt tedious, so I built this small status strip and sheet right above the chat input box.
 
-## Features
+<p align="center">
+  <img src="docs/strip.jpg" width="540" alt="Quota strip above composer" />
+</p>
+<p align="center">
+  <img src="docs/quota-sheet.jpg" width="48%" alt="Quota details sheet" />
+  &nbsp;
+  <img src="docs/skills-sheet.jpg" width="48%" alt="Commands and skills sheet" />
+</p>
 
-- **Inline Mini Progress Bar + 5-Min Prompt Cache Warmth (`composer.strip`)**:
-  - Glanceable 5-segment gauge and percentage right above the chat input box, e.g. `⚡ 5h▰▰▰▰▱76% W▰▰▰▱▱66%`.
-  - **5-Min Cache Warmth Countdown**: Shows remaining implicit prompt cache TTL (`c5m … ⏳1m`) right after each completed turn and self-terminates its timer once cold (zero idle battery drain).
-- **VPN / Geo-Block Guard & Diagnostics (`before-send` + `Refresh & Check`)**:
-  - Quietly checks Google reachability on app foreground; warns on the strip and via an optional `before-send` confirmation dialog before a VPN-off send can freeze `agy acp` with `MODEL_PLACEHOLDER_M427`.
-  - Detects failed turns and unsupported proxy regions (`not available in your location`, e.g. HK nodes) with clear recovery guidance.
-- **Zero Extra Composer Clutter + On-Demand Skill Switcher (with `Ponytail`)**:
-  - No extra standalone capsule crowding the composer bar; access **Cmds & Skills** from the bottom pill inside the quota sheet, the built-in **Plugins** capsule, or **`+` → AGY Cmds**.
-  - **Visual Skill Switcher**: Discovers and toggles local Antigravity plugins (`~/.gemini/config/plugins/*` via official `config.json`) and standalone skills (`~/.gemini/config/skills/*` & `.agents/skills/*` via `SKILL.md` ↔ `SKILL.disabled.md`).
-  - **Clean On-Demand `Ponytail` (`DietrichGebert/ponytail` v5.4, MIT)**: Pre-bundled without global `AGENTS.md` or telemetry hooks so normal vibe-coding stays untouched until you invoke `/ponytail` (`lite` | `full` | `ultra`).
-- **Flat Pure-v1 Sheet + 5h-on-Weekly Dual-Segment Projection Bar**:
-  - **Quota View**: Bold 5h & weekly countdown metrics paired with a zero-dependency Retina **dual-segment capsule bar** per model group — marking right on the **Weekly bar** (with diagonal stripes and `now% → after%`) how much Weekly quota finishing the remaining 5h window will consume, warning in rose-red stripes when Weekly will hit `0%` before 5h finishes, and auto-calibrating your account's exact 5h-to-weekly ratio locally across turns.
-  - **Cmds & Skills View**: Toggle local skills at the top, or tap 10 essential Antigravity slash commands (`/compact`, `/ponytail`, `/plan`, `/boost`, `/goal`, `/grill-me`, `/learn`, `/teamwork`, `/browser`, `/schedule`) with concise single-line descriptions guaranteed not to clip on narrow phone screens.
-- **Battery-Friendly Refresh & Weak-Network Wakeup Yield (Zero Idle Polling)**:
-  - No background polling timers while idle; refreshes automatically after each turn (`turn.completed`), with a 60s passive staleness window and instant local snapshot caching.
-  - **2.8s Session-Wakeup Yield**: Defers `agy usage` subprocess spawning by `2.8s` (debounced) on session wakeup so it never contends with `agy acp`'s ~1.5s dynamic model catalog handshake on mobile 5G/proxy networks.
-- **Privacy & Security**:
-  - Invokes local `agy usage --json` read-only on the host. Never reads, stores, or transmits credentials, tokens, or chat messages, and makes zero external network requests.
+## What It Does
+
+- **Composer Quota Strip**: Shows 5-hour and 7-day weekly gauges above the input box, plus a 5-minute Prompt Cache countdown (`c5m … ⏳1m`) after each turn (timer stops automatically once cold; no idle polling).
+- **5h-on-Weekly Burn Projection**: Marks directly on the weekly bar (with diagonal stripes and `now% → after%`) how much weekly quota finishing the remaining 5h window will take. Switches to rose-red stripes if weekly quota would run out first, and calibrates the ratio locally from actual usage deltas.
+- **Connectivity & Region Check**: Probes Google reachability on app foreground and flags offline VPNs or unsupported regions (such as HK `not available in your location` errors) before a broken wakeup freezes `agy acp` with `MODEL_PLACEHOLDER_M427`.
+- **Slash Commands & Skill Switcher**:
+  - One-tap insert & copy for 10 common commands (`/compact`, `/ponytail`, `/plan`, `/boost`, etc.);
+  - Visual on/off switches for local Antigravity plugins and standalone skills (`~/.gemini/config/plugins/*`, `skills/*`, `.agents/skills/*`), including a bundled on-demand edition of [Ponytail](https://github.com/DietrichGebert/ponytail) (v5.4, MIT).
+- **Wakeup Yield**: Renders cached data immediately and delays `agy usage --json` by `2.8s` on session wakeup to avoid contending with `agy acp` startup handshakes on mobile networks.
+- **Local & Read-Only**: Calls local `agy usage --json` for quota numbers and reset timestamps only; never touches credentials or chat transcripts.
 
 ## Installation
 
-```bash
-# Via npm
-dsh plugin --profile web add dsh-go-agy-quota
+**1. Android Local Import**  
+Download the latest `.tgz` from [Releases](https://github.com/qqw410440-tech/dsh-go-agy-quota/releases), then import it in DSH Go via **Settings → Plugins → Installed → Import from local**.
 
-# Or directly via GitHub
+**2. CLI**
+```bash
+# Install from GitHub
 dsh plugin --profile web add github:qqw410440-tech/dsh-go-agy-quota
+
+# Remove
+dsh plugin --profile web remove dsh-go-agy-quota
 ```
 
-On Android local engine, you can also download the `.tgz` release asset and import it via **Settings → Plugins → Installed → Import from local**.
+## Requirements
 
-## License
+- Official Antigravity CLI installed and signed in (`agy usage --json` works in terminal)
+- DSH `>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-alpha.1 <0.4.0-0`, Node.js `>=20`
 
-[MIT](LICENSE)
+---
+
+> Note: Built on Android with DSH Go + Antigravity; documentation drafted by the author and polished with AI assistance. License: [MIT](LICENSE).
