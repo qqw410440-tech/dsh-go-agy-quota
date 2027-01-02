@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import {
   computeWeeklyProjection,
   createEmptyCalibration,
@@ -12,6 +15,7 @@ import { buildMiniBar, buildStripData, buildQuotaPanelView, buildCommandsPanelVi
 import { renderGroupDualBarDataUri } from '../lib/bars.js'
 import { AGY_COMMANDS, buildCommandActionHandlers } from '../lib/commands.js'
 import { classifyAgyError } from '../lib/netcheck.js'
+import { PONYTAIL_ID, ensurePonytailInstalled, listLocalSkills, toggleLocalSkill } from '../lib/skills.js'
 import { createQuotaController } from '../lib/index.js'
 
 const SAMPLE_JSON = JSON.stringify({
@@ -250,14 +254,15 @@ test('renders crisp untruncated v1 commands view and valid command action effect
   }
 
   const switchedView = buildQuotaPanelView(
-    { snapshot: snap, error: null, activePage: 'commands' },
+    { snapshot: snap, error: null, activePage: 'commands', skills: [] },
     { locale: 'zh-CN' },
     now
   )
   assert.equal(switchedView.v, undefined)
-  const listNode = switchedView.children.find((n) => n.type === 'list')
-  assert.equal(listNode.items.length, AGY_COMMANDS.length)
-  assert.equal(listNode.items[0].trailing, undefined)
+  const listNodes = switchedView.children.filter((n) => n.type === 'list')
+  assert.equal(listNodes.length, 2)
+  assert.equal(listNodes[1].items.length, AGY_COMMANDS.length)
+  assert.equal(listNodes[1].items[0].trailing, undefined)
 
   const cmdPanel = buildCommandsPanelView({ locale: 'zh-CN' })
   assert.equal(cmdPanel.v, undefined)
@@ -269,10 +274,67 @@ test('renders crisp untruncated v1 commands view and valid command action effect
   assert.equal(compactRes.copy, '/compact')
   assert.ok([...compactRes.toast].length <= 40)
 
+  const ponytailRes = handlers['cmd:ponytail']({}, { locale: 'zh-CN' })
+  assert.equal(ponytailRes.insert, '/ponytail ')
+  assert.equal(ponytailRes.copy, '/ponytail ')
+  assert.ok([...ponytailRes.toast].length <= 40)
+
   const planRes = handlers['cmd:plan']({}, { locale: 'zh-CN' })
   assert.equal(planRes.insert, '/plan ')
   assert.equal(planRes.copy, '/plan ')
   assert.ok([...planRes.toast].length <= 40)
+})
+
+test('installs on-demand Ponytail preset and toggles both plugin config.json and standalone SKILL.md', async () => {
+  const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'agy-skills-test-'))
+  const configDir = path.join(tmpRoot, 'config')
+  const workspaceDir = path.join(tmpRoot, 'ws')
+  try {
+    // 1. Seed Ponytail plugin + a workspace standalone skill
+    await ensurePonytailInstalled({ configDir })
+    const wsSkillDir = path.join(workspaceDir, '.agents', 'skills', 'lit-review')
+    await mkdir(wsSkillDir, { recursive: true })
+    await writeFile(
+      path.join(wsSkillDir, 'SKILL.md'),
+      '---\nname: lit-review\ndescription: 文献统计与结项整理规范，自动核对格式\n---\n# Lit Review\n',
+      'utf8'
+    )
+
+    let skills = await listLocalSkills({ configDir, workspaceDir })
+    assert.equal(skills.length, 2)
+    assert.equal(skills[0].id, PONYTAIL_ID)
+    assert.equal(skills[0].enabled, true)
+    for (const s of skills) {
+      assert.ok([...s.descZh].length <= 15, `skill descZh too long: ${s.descZh}`)
+    }
+
+    // 2. Toggle Ponytail OFF -> verifies config.json plugins.ponytail.enabled === false
+    const offRes = await toggleLocalSkill(PONYTAIL_ID, { configDir, workspaceDir })
+    assert.equal(offRes.item.enabled, false)
+    const cfgAfterOff = JSON.parse(await readFile(path.join(configDir, 'config.json'), 'utf8'))
+    assert.equal(cfgAfterOff.plugins.ponytail.enabled, false)
+
+    // ensurePonytailInstalled without forceEnable respects user's OFF preference
+    await ensurePonytailInstalled({ configDir })
+    const stillOff = await listLocalSkills({ configDir, workspaceDir })
+    assert.equal(stillOff[0].enabled, false)
+
+    // 3. Toggle workspace standalone skill OFF -> renames SKILL.md -> SKILL.disabled.md
+    const wsId = skills[1].id
+    const wsOff = await toggleLocalSkill(wsId, { configDir, workspaceDir })
+    assert.equal(wsOff.item.enabled, false)
+    await assert.doesNotReject(() => stat(path.join(wsSkillDir, 'SKILL.disabled.md')))
+
+    // Toggle workspace standalone skill back ON -> restores SKILL.md
+    const wsOn = await toggleLocalSkill(wsId, { configDir, workspaceDir })
+    assert.equal(wsOn.item.enabled, true)
+    await assert.doesNotReject(() => stat(path.join(wsSkillDir, 'SKILL.md')))
+
+    // Rejects unknown/untrusted skill IDs
+    await assert.rejects(() => toggleLocalSkill('plugin:../evil', { configDir, workspaceDir }))
+  } finally {
+    await rm(tmpRoot, { recursive: true, force: true })
+  }
 })
 
 test('displays 5-min prompt cache warmth within 24 UTF-16 units and expires cleanly', () => {

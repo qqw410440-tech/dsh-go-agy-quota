@@ -1,7 +1,7 @@
 {
   "name": "dsh-go-agy-quota",
-  "version": "0.5.0",
-  "description": "Native Antigravity (agy) quota mini-bar strip, 5h-on-weekly segmented projection meter, 5-min cache warmth indicator, VPN guard, and slash commands for DSH Go.",
+  "version": "0.6.0",
+  "description": "Native Antigravity (agy) quota mini-bar strip, 5h-on-weekly segmented projection meter, 5-min cache warmth, VPN guard, slash commands, and on-demand skill switcher (with Ponytail) for DSH Go.",
   "author": "qqw410440-tech",
   "license": "MIT",
   "repository": {
@@ -21,7 +21,9 @@
     "quota",
     "usage",
     "cache",
-    "commands"
+    "commands",
+    "skills",
+    "ponytail"
   ],
   "type": "module",
   "main": "lib/index.js",
@@ -61,7 +63,7 @@
         {
           "id": "open-commands",
           "label": {
-            "zh": "AGY指令",
+            "zh": "指令与技能",
             "en": "AGY Cmds"
           },
           "icon": "command",
@@ -107,8 +109,8 @@
         {
           "id": "agy-commands",
           "title": {
-            "zh": "AGY 快捷指令",
-            "en": "AGY Commands"
+            "zh": "指令与技能",
+            "en": "Cmds & Skills"
           },
           "icon": "command",
           "placement": [
